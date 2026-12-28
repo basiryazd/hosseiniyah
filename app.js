@@ -201,16 +201,24 @@ renderAll();applyLock();recover();checkReminder();if('serviceWorker'in navigator
  let week=current()
  const box=document.createElement('details')
  box.className='card'
+ box.open=true
+ const shortcut=document.createElement('button')
+ shortcut.className='primary full'
+ shortcut.style.marginBottom='12px'
+ shortcut.textContent='دفترچه اقساط هفتگی'
+ $('#view-calendar').prepend(shortcut)
+ function showBook(){box.open=true;switchView('accounting')}
+ shortcut.onclick=showBook
  box.innerHTML=`<summary style="cursor:pointer;font-weight:bold;color:var(--green)">دفترچه اقساط هفتگی <span id="lateCount"></span></summary>
  <p class="tiny muted">مهلت پرداخت تا پایان جمعه به وقت ایران است. مبالغ این دفترچه جدا از اسناد مالی هستند.</p>
  <div style="display:flex;justify-content:space-between"><button class="secondary small" id="olderWeek">هفته قبل</button><button class="secondary small" id="nowWeek">این هفته</button><button class="secondary small" id="newerWeek">هفته بعد</button></div>
- <p id="weekRange"></p><button class="primary full" id="addPledge">＋ افزودن فرد از این هفتهٔ انتخابی</button>
+ <p id="weekRange"></p><button class="primary full" id="addPledge">＋ افزودن فرد از هفته انتخابی</button>
  <div id="pledges"></div>`
  $('#allExpenseDetails').before(box)
  function draw(){
   const now=current(), rows=db.weeklyPledges||[]
-  let late=0
-  for(const p of rows)late+=Math.max(0,(now-p.start)/7-Object.keys(p.paid).filter(k=>+k<now).length)
+  const missed=p=>Math.max(0,(now-p.start)/7-Object.keys(p.paid).filter(k=>+k>=p.start&&+k<now&&p.paid[k]).length)
+  const late=rows.reduce((sum,p)=>sum+missed(p),0)
   $('#lateCount').textContent=late?' • '+fmt(late)+' قسط معوق':''
   $('#lateCount').style.color='var(--red)'
   $('#weekRange').textContent=date(week)+' تا '+date(week+6)
@@ -219,10 +227,11 @@ renderAll();applyLock();recover();checkReminder();if('serviceWorker'in navigator
   list.replaceChildren()
   rows.forEach(p=>{
    if(p.start>week)return
+   const count=missed(p)
    const w=week,paid=!!p.paid[w], overdue=!paid&&w<now
    const row=document.createElement('div')
    row.style.cssText='margin-top:12px;padding:12px;border-radius:14px;line-height:2;overflow-wrap:anywhere;background:'+(paid?'var(--green2)':overdue?'var(--red2)':'var(--bg)')+';color:'+(paid?'var(--green)':overdue?'var(--red)':'inherit')
-   row.innerHTML=`<b>${esc(p.name)}</b> · <bdi>${esc(p.phone)}</bdi><br>${fmt(p.amount)} ${esc(p.unit)} · <strong>${paid?'پرداخت شد':overdue?'پرداخت نشده':'در مهلت پرداخت'}</strong><br><button class="secondary small">${paid?'لغو ثبت پرداخت':'ثبت پرداخت'}</button>`
+   row.innerHTML=`<b>${esc(p.name)}</b> · <bdi>${esc(p.phone)}</bdi><div style="font-weight:bold;border-radius:10px;padding:6px 10px;background:${count?'var(--red2)':'var(--green2)'};color:${count?'var(--red)':'var(--green)'}">${fmt(count)} هفته معوق تا امروز<br>جمع بدهی ${fmt(count*p.amount)} ${esc(p.unit)}</div>کمک هفتگی ${fmt(p.amount)} ${esc(p.unit)} · <strong>${paid?'پرداخت شد':overdue?'پرداخت نشده':'در مهلت پرداخت'}</strong><br><button class="secondary small">${paid?'لغو ثبت پرداخت':'ثبت پرداخت'}</button>`
    $('button',row).onclick=()=>{
     if(paid&&!confirm('ثبت پرداخت این هفته لغو شود؟'))return
     if(paid)delete p.paid[w]
@@ -256,5 +265,6 @@ renderAll();applyLock();recover();checkReminder();if('serviceWorker'in navigator
  document.addEventListener('visibilitychange',refresh)
  box.ontoggle=draw
  window.refreshPledgeBook=draw
+ if(new URLSearchParams(location.search).has("book"))showBook()
  draw()
 })()
