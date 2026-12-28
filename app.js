@@ -47,7 +47,7 @@ function renderRozehs(filter=''){const f=filter.trim(),items=[...db.rozehs].filt
 function bindRozehRows(){$$('.rozeh-open').forEach(x=>x.onclick=()=>openRozeh(x.dataset.id))}
 function renderSponsors(filter=''){const f=filter.trim(),items=db.sponsors.filter(s=>!f||s.name.includes(f)||(s.phone||'').includes(f));$('#sponsorList').innerHTML=items.length?items.map(s=>`<button class="list-item sponsor-open" data-id="${s.id}" style="width:100%;text-align:right"><div class="main"><h3>${esc(s.name)}</h3><p>${esc(s.phone||'بدون شماره')} • ${db.rozehs.filter(r=>r.sponsorId===s.id).length} مراسم</p></div><div class="amount ${sponsorDebt(s.id)>0?'debt':'credit'}">${money(Math.abs(sponsorDebt(s.id)))}<p>${sponsorDebt(s.id)>0?'بدهکار':'تسویه/بستانکار'}</p></div></button>`).join(''):'<p class="muted">بانی‌ای پیدا نشد.</p>';$$('.sponsor-open').forEach(x=>x.onclick=()=>openSponsor(x.dataset.id))}
 function renderWorkers(filter=''){const f=filter.trim(),items=db.workers.filter(w=>!f||[w.name,w.role,w.phone].join(' ').includes(f));$('#workerList').innerHTML=items.length?items.map(w=>`<button class="list-item worker-open" data-id="${w.id}" style="width:100%;text-align:right"><div class="main"><h3>${esc(w.name)}</h3><p>${esc(w.role)} • ${esc(w.phone||'بدون شماره')}</p></div><div class="amount ${workerBalance(w.id)>0?'debt':'credit'}">${money(Math.abs(workerBalance(w.id)))}</div></button>`).join(''):'<p class="muted">عاملی ثبت نشده.</p>';$$('.worker-open').forEach(x=>x.onclick=()=>openWorker(x.dataset.id))}
-function renderAccounting(){const recv=db.transactions.filter(t=>t.kind==='receive').reduce((s,t)=>s+Number(t.amount||0),0),paid=db.transactions.filter(t=>t.kind==='pay').reduce((s,t)=>s+Number(t.amount||0),0);$('#accountSummary').innerHTML=stat('دریافتی',money(recv))+stat('پرداختی',money(paid))+stat('طلب از بانی',money(db.sponsors.reduce((s,x)=>s+Math.max(0,sponsorDebt(x.id)),0)))+stat('طلب عوامل',money(db.workers.reduce((s,x)=>s+Math.max(0,workerBalance(x.id)),0)));$$('.seg').forEach(b=>b.classList.toggle('active',b.dataset.accountTab===accountTab));if(accountTab==='sponsors')$('#accountList').innerHTML=db.sponsors.map(s=>accountRow('sponsor',s.id,s.name,sponsorDebt(s.id))).join('')||'<p class="muted">بانی ثبت نشده.</p>';else if(accountTab==='workers')$('#accountList').innerHTML=db.workers.map(w=>accountRow('worker',w.id,w.name,workerBalance(w.id))).join('')||'<p class="muted">عامل ثبت نشده.</p>';else $('#accountList').innerHTML=[...db.transactions].sort((a,b)=>compareJ(b.date,a.date)).map(transactionRow).join('')||'<p class="muted">سندی ثبت نشده.</p>';$$('.account-party').forEach(x=>x.onclick=()=>openLedger(x.dataset.type,x.dataset.id));$$('.tx-delete').forEach(x=>x.onclick=e=>{e.stopPropagation();deleteTransaction(x.dataset.id)});$$('.tx-edit').forEach(x=>x.onclick=e=>{e.stopPropagation();editTransaction(x.dataset.id)})}
+function renderAccounting(){window.refreshPledgeBook?.();const recv=db.transactions.filter(t=>t.kind==='receive').reduce((s,t)=>s+Number(t.amount||0),0),paid=db.transactions.filter(t=>t.kind==='pay').reduce((s,t)=>s+Number(t.amount||0),0);$('#accountSummary').innerHTML=stat('دریافتی',money(recv))+stat('پرداختی',money(paid))+stat('طلب از بانی',money(db.sponsors.reduce((s,x)=>s+Math.max(0,sponsorDebt(x.id)),0)))+stat('طلب عوامل',money(db.workers.reduce((s,x)=>s+Math.max(0,workerBalance(x.id)),0)));$$('.seg').forEach(b=>b.classList.toggle('active',b.dataset.accountTab===accountTab));if(accountTab==='sponsors')$('#accountList').innerHTML=db.sponsors.map(s=>accountRow('sponsor',s.id,s.name,sponsorDebt(s.id))).join('')||'<p class="muted">بانی ثبت نشده.</p>';else if(accountTab==='workers')$('#accountList').innerHTML=db.workers.map(w=>accountRow('worker',w.id,w.name,workerBalance(w.id))).join('')||'<p class="muted">عامل ثبت نشده.</p>';else $('#accountList').innerHTML=[...db.transactions].sort((a,b)=>compareJ(b.date,a.date)).map(transactionRow).join('')||'<p class="muted">سندی ثبت نشده.</p>';$$('.account-party').forEach(x=>x.onclick=()=>openLedger(x.dataset.type,x.dataset.id));$$('.tx-delete').forEach(x=>x.onclick=e=>{e.stopPropagation();deleteTransaction(x.dataset.id)});$$('.tx-edit').forEach(x=>x.onclick=e=>{e.stopPropagation();editTransaction(x.dataset.id)})}
 function accountRow(type,id,name,balance){return `<button class="list-item account-party" data-type="${type}" data-id="${id}" style="width:100%;text-align:right"><div><h3>${esc(name)}</h3><p>${type==='sponsor'?'مانده حساب بانی':'مانده قابل پرداخت'}</p></div><div class="amount ${balance>0?'debt':'credit'}">${money(Math.abs(balance))}</div></button>`}
 function transactionRow(t){const p=t.partyType==='sponsor'?sponsorBy(t.partyId):workerBy(t.partyId);return `<div class="list-item"><div class="main"><h3>${t.kind==='receive'?'دریافت از':'پرداخت به'} ${esc(p?.name||'نامشخص')}</h3><p>${esc(t.date)} • ${esc(t.method||'')}${t.note?' • '+esc(t.note):''}</p></div><div><b class="amount ${t.kind==='receive'?'credit':'debt'}">${money(t.amount)}</b><button class="text-btn tx-edit" data-id="${t.id}">ویرایش</button><button class="text-btn danger-text tx-delete" data-id="${t.id}">حذف</button></div></div>`}
 function renderOccasions(){const items=[...db.occasions].sort((a,b)=>(a.month||99)-(b.month||99)||(a.day||99)-(b.day||99));$('#occasionList').innerHTML=items.length?items.map(o=>`<div class="list-item"><div><h3>${esc(o.title)}</h3><p>${o.fixed?`${fmt(o.month)}/${fmt(o.day)} هر سال`:esc(o.date||'')}</p></div>${o.id.startsWith('fx')?'':`<div><button class="text-btn occasion-edit" data-id="${o.id}">ویرایش</button><button class="text-btn danger-text occasion-delete" data-id="${o.id}">حذف</button></div>`}</div>`).join(''):'<p class="muted">مناسبتی ثبت نشده.</p>';$$('.occasion-delete').forEach(b=>b.onclick=()=>{if(!confirm('این مناسبت حذف شود؟'))return;db.occasions=db.occasions.filter(x=>x.id!==b.dataset.id);save('حذف یک مناسبت');toast('مناسبت حذف شد')});$$('.occasion-edit').forEach(b=>b.onclick=()=>editOccasion(b.dataset.id))}
@@ -188,3 +188,73 @@ $('#saveSettings').onclick=()=>{const card=invoicePhone($('#settingBankCard').va
 $('#allExpenseDetails').onclick=openAllExpenseDetails;$('#exportData').onclick=exportBackup;$('#exportRozehCsv').onclick=exportRozehCsv;$('#exportLedgerCsv').onclick=exportLedgerCsv;$('#exportWorkersCsv').onclick=exportWorkersCsv;$('#printReport').onclick=printSummary;$('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data.sponsors)||!Array.isArray(data.rozehs))throw 0;if(confirm('اطلاعات فعلی با این نسخه پشتیبان جایگزین شود؟')){db={...emptyDB(),...data,settings:{...emptyDB().settings,...(data.settings||{})},audit:data.audit||[]};save('بازیابی فایل پشتیبان');toast('پشتیبان بازیابی شد')}}catch{toast('فایل پشتیبان معتبر نیست')}};$('#clearAudit').onclick=()=>{if(confirm('تاریخچه عملیات پاک شود؟')){db.audit=[];save();toast('تاریخچه پاک شد')}};
 
 renderAll();applyLock();recover();checkReminder();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+// Weekly contributions. Store Saturday as a civil day number in Tehran.
+;(()=>{
+ const day=86400000
+ function current(){
+  const d=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(new Date())+'T00:00:00Z')
+  return d/day-(d.getUTCDay()+1)%7
+ }
+ const date=n=>new Date(n*day).toLocaleDateString('fa-IR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})
+ const digits=s=>s.replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)%16)
+ let week=current()
+ const box=document.createElement('details')
+ box.className='card'
+ box.innerHTML=`<summary style="cursor:pointer;font-weight:bold;color:var(--green)">دفترچه اقساط هفتگی <span id="lateCount"></span></summary>
+ <p class="tiny muted">مهلت پرداخت تا پایان جمعه به وقت ایران است. مبالغ این دفترچه جدا از اسناد مالی هستند.</p>
+ <div style="display:flex;justify-content:space-between"><button class="secondary small" id="olderWeek">هفته قبل</button><button class="secondary small" id="nowWeek">این هفته</button><button class="secondary small" id="newerWeek">هفته بعد</button></div>
+ <p id="weekRange"></p><button class="primary full" id="addPledge">＋ افزودن فرد از این هفتهٔ انتخابی</button>
+ <div id="pledges"></div>`
+ $('#allExpenseDetails').before(box)
+ function draw(){
+  const now=current(), rows=db.weeklyPledges||[]
+  let late=0
+  for(const p of rows)late+=Math.max(0,(now-p.start)/7-Object.keys(p.paid).filter(k=>+k<now).length)
+  $('#lateCount').textContent=late?' • '+fmt(late)+' قسط معوق':''
+  $('#lateCount').style.color='var(--red)'
+  $('#weekRange').textContent=date(week)+' تا '+date(week+6)
+  $('#newerWeek').disabled=week>=now
+  const list=$('#pledges')
+  list.replaceChildren()
+  rows.forEach(p=>{
+   if(p.start>week)return
+   const w=week,paid=!!p.paid[w], overdue=!paid&&w<now
+   const row=document.createElement('div')
+   row.style.cssText='margin-top:12px;padding:12px;border-radius:14px;line-height:2;overflow-wrap:anywhere;background:'+(paid?'var(--green2)':overdue?'var(--red2)':'var(--bg)')+';color:'+(paid?'var(--green)':overdue?'var(--red)':'inherit')
+   row.innerHTML=`<b>${esc(p.name)}</b> · <bdi>${esc(p.phone)}</bdi><br>${fmt(p.amount)} ${esc(p.unit)} · <strong>${paid?'پرداخت شد':overdue?'پرداخت نشده':'در مهلت پرداخت'}</strong><br><button class="secondary small">${paid?'لغو ثبت پرداخت':'ثبت پرداخت'}</button>`
+   $('button',row).onclick=()=>{
+    if(paid&&!confirm('ثبت پرداخت این هفته لغو شود؟'))return
+    if(paid)delete p.paid[w]
+    else p.paid[w]=new Date().toISOString()
+    save(paid?'لغو پرداخت هفتگی':'ثبت پرداخت هفتگی')
+   }
+   list.append(row)
+  })
+  if(!list.children.length)list.textContent='برای این هفته کسی ثبت نشده است.'
+ }
+ $('#olderWeek').onclick=()=>{week-=7;draw()}
+ $('#newerWeek').onclick=()=>{week=Math.min(current(),week+7);draw()}
+ $('#nowWeek').onclick=()=>{week=current();draw()}
+ $('#addPledge').onclick=()=>{
+  const start=week
+  openModal(modalHead('افزودن فرد')+`<div class="field"><p>شروع از شنبه ${date(start)}</p><label for="pName">نام و نام خانوادگی</label><input id="pName" maxlength="90"><label for="pPhone">شماره موبایل</label><input id="pPhone" dir="ltr" inputmode="tel" placeholder="09xxxxxxxxx"><label for="pAmount">کمک هفتگی (${esc(db.settings.currency)})</label><input id="pAmount" inputmode="numeric"><p role="alert" id="pError" style="color:var(--red)"></p><button type="button" class="primary full" id="pSave">ذخیره</button></div>`)
+  $('#pSave').onclick=()=>{
+   const name=$('#pName').value.trim(), phone=digits($('#pPhone').value).replace(/[\s-]/g,'').replace(/^\+98/,'0'), raw=digits($('#pAmount').value).replace(/[,٬\s]/g,''),amount=Number(raw)
+   const error=$('#pError')
+   if(!name||!/^09\d{9}$/.test(phone)||!/^\d+$/.test(raw)||!Number.isSafeInteger(amount)||amount<1)return error.textContent='نام، موبایل ۱۱ رقمی و مبلغ مثبت را وارد کنید.'
+   const rows=db.weeklyPledges??=[]
+   if(rows.some(p=>p.phone===phone&&p.name===name))return error.textContent='این فرد قبلاً ثبت شده است.'
+   rows.push({name,phone,amount,unit:db.settings.currency,start,paid:{}})
+   save('افزودن فرد به دفترچه اقساط')
+   $('#modal').close()
+  }
+ }
+ let last=current()
+ function refresh(){const now=current();if(now!==last){if(week===last)week=now;last=now;draw()}}
+ setInterval(refresh,30000)
+ document.addEventListener('visibilitychange',refresh)
+ box.ontoggle=draw
+ window.refreshPledgeBook=draw
+ draw()
+})()
