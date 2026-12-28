@@ -192,8 +192,9 @@ renderAll();applyLock();recover();checkReminder();if('serviceWorker'in navigator
 // Weekly contributions. Store Saturday as a civil day number in Tehran.
 ;(()=>{
  const day=86400000
- function current(){
-  const d=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(new Date())+'T00:00:00Z')
+ const civil=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'})
+ function current(at=new Date()){
+  const d=new Date(civil.format(at)+'T00:00:00Z')
   return d/day-(d.getUTCDay()+1)%7
  }
  const date=n=>new Date(n*day).toLocaleDateString('fa-IR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})
@@ -212,7 +213,11 @@ renderAll();applyLock();recover();checkReminder();if('serviceWorker'in navigator
  box.innerHTML=`<summary style="cursor:pointer;font-weight:bold;color:var(--green)">دفترچه اقساط هفتگی <span id="lateCount"></span></summary>
  <p class="tiny muted">مهلت پرداخت تا پایان جمعه به وقت ایران است. مبالغ این دفترچه جدا از اسناد مالی هستند.</p>
  <div style="display:flex;justify-content:space-between"><button class="secondary small" id="olderWeek">هفته قبل</button><button class="secondary small" id="nowWeek">این هفته</button><button class="secondary small" id="newerWeek">هفته بعد</button></div>
- <p id="weekRange"></p><button class="primary full" id="addPledge">＋ افزودن فرد از هفته انتخابی</button>
+ <p id="weekRange"></p>
+ <div style="display:grid;gap:8px;margin-bottom:12px;line-height:1.9" aria-live="polite">
+ <div style="background:var(--red2);color:var(--red);padding:10px;border-radius:12px">جمع کل بدهی همه افراد تا امروز<br><strong id="bookDebt"></strong></div>
+ <div style="background:var(--green2);color:var(--green);padding:10px;border-radius:12px">جمع دریافتی در هفته انتخابی<br><strong id="bookCash"></strong><br><small>بر اساس تاریخ ثبت پرداخت، شامل تسویه معوقات</small></div>
+ <div style="padding:6px">مبلغ پرداخت‌شده بابت اقساط هفته انتخابی<br><strong id="bookSettled"></strong></div></div><button class="primary full" id="addPledge">＋ افزودن فرد از هفته انتخابی</button>
  <div id="pledges"></div>`
  $('#allExpenseDetails').before(box)
  function draw(){
@@ -222,6 +227,18 @@ renderAll();applyLock();recover();checkReminder();if('serviceWorker'in navigator
   $('#lateCount').textContent=late?' • '+fmt(late)+' قسط معوق':''
   $('#lateCount').style.color='var(--red)'
   $('#weekRange').textContent=date(week)+' تا '+date(week+6)
+  const unit=db.settings.currency==='تومان'?'تومان':'ریال'
+  const totals=[0,0,0]
+  for(const p of rows){
+   const amount=Number(p.amount)*(p.unit==='تومان'?10:1)
+   totals[0]+=amount*missed(p)
+   if(p.paid[week])totals[2]+=amount
+   for(const stamp of Object.values(p.paid)){
+    const time=Date.parse(stamp)
+    if(Number.isFinite(time)&&current(new Date(time))===week)totals[1]+=amount
+   }
+  }
+  ;['#bookDebt','#bookCash','#bookSettled'].forEach((id,i)=>$(id).textContent=fmt(totals[i]/(unit==='تومان'?10:1))+' '+unit)
   $('#newerWeek').disabled=week>=now
   const list=$('#pledges')
   list.replaceChildren()
